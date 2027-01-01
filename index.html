@@ -1,0 +1,1494 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>L'Air Fruité Restaurant — Menu QR & Gestion Temps Réel</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .fade-in { animation: fadeIn 0.2s ease-out; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes pulse-ring { 0% { box-shadow: 0 0 0 0 rgba(217, 119, 6, 0.5); } 70% { box-shadow: 0 0 0 8px rgba(217, 119, 6, 0); } 100% { box-shadow: 0 0 0 0 rgba(217, 119, 6, 0); } }
+    .pulse-alert { animation: pulse-ring 1.8s infinite; }
+    .tab-btn[aria-selected="true"] {
+      background-color: #d97706;
+      color: #ffffff;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+    }
+    .station-cuisine { border-left: 4px solid #ea580c; }
+    .station-bar { border-left: 4px solid #0284c7; }
+    .station-brasserie { border-left: 4px solid #7c3aed; }
+    .qr-box img, .qr-box canvas { margin: 0 auto; border-radius: 0.5rem; }
+  </style>
+</head>
+<body class="bg-stone-100 text-stone-900 min-h-screen flex flex-col">
+
+  <!-- TOP HEADER & ROLE SWITCHER -->
+  <header class="bg-stone-900 text-white sticky top-0 z-40 shadow-md">
+    <div class="max-w-7xl mx-auto px-3 sm:px-5">
+      <div class="flex items-center justify-between h-14 gap-3">
+        <!-- Brand -->
+        <div class="flex items-center gap-2.5 shrink-0">
+          <div class="w-9 h-9 rounded-xl bg-amber-600 flex items-center justify-center shadow-inner">
+            <i data-lucide="qr-code" class="w-5 h-5 text-white"></i>
+          </div>
+          <div class="leading-tight">
+            <div class="font-bold text-sm sm:text-base tracking-tight">L'Air Fruité <span class="text-amber-400">QR</span></div>
+            <div class="text-[11px] text-stone-400 hidden sm:block">Restaurant · Cocktails · Braisés</div>
+          </div>
+        </div>
+
+        <!-- Right Controls -->
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="btn-open-qr" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-xs font-semibold text-white transition shadow-sm">
+            <i data-lucide="scan-line" class="w-3.5 h-3.5"></i>
+            <span class="hidden sm:inline">Codes QR Tables</span>
+            <span class="sm:hidden">QR</span>
+          </button>
+          <button id="btn-sound" title="Activer/Couper le son" class="p-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 border border-stone-700 text-stone-300 transition">
+            <i data-lucide="volume-2" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <nav class="flex items-center gap-1.5 pb-2.5 overflow-x-auto no-scrollbar" id="role-nav" role="tablist">
+        <button data-role="client" role="tab" aria-selected="true" class="tab-btn shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-stone-300 hover:text-white hover:bg-stone-800 transition">
+          <i data-lucide="smartphone" class="w-3.5 h-3.5"></i>
+          <span>Client (Menu QR)</span>
+        </button>
+        <button data-role="cuisine" role="tab" aria-selected="false" class="tab-btn shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-stone-300 hover:text-white hover:bg-stone-800 transition">
+          <i data-lucide="chef-hat" class="w-3.5 h-3.5"></i>
+          <span>Cuisine</span>
+          <span id="badge-cuisine" class="hidden px-1.5 py-0.5 text-[10px] rounded-full bg-orange-500 text-white font-bold">0</span>
+        </button>
+        <button data-role="bar" role="tab" aria-selected="false" class="tab-btn shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-stone-300 hover:text-white hover:bg-stone-800 transition">
+          <i data-lucide="wine" class="w-3.5 h-3.5"></i>
+          <span>Bar</span>
+          <span id="badge-bar" class="hidden px-1.5 py-0.5 text-[10px] rounded-full bg-sky-500 text-white font-bold">0</span>
+        </button>
+        <button data-role="brasserie" role="tab" aria-selected="false" class="tab-btn shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-stone-300 hover:text-white hover:bg-stone-800 transition">
+          <i data-lucide="flame" class="w-3.5 h-3.5"></i>
+          <span>Brasserie / Braisés</span>
+          <span id="badge-brasserie" class="hidden px-1.5 py-0.5 text-[10px] rounded-full bg-violet-500 text-white font-bold">0</span>
+        </button>
+        <button data-role="serveurs" role="tab" aria-selected="false" class="tab-btn shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-stone-300 hover:text-white hover:bg-stone-800 transition">
+          <i data-lucide="bell-ring" class="w-3.5 h-3.5"></i>
+          <span>Serveurs & Boys</span>
+          <span id="badge-serveurs" class="hidden px-1.5 py-0.5 text-[10px] rounded-full bg-emerald-500 text-white font-bold">0</span>
+        </button>
+        <button data-role="caisse" role="tab" aria-selected="false" class="tab-btn shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-stone-300 hover:text-white hover:bg-stone-800 transition">
+          <i data-lucide="receipt" class="w-3.5 h-3.5"></i>
+          <span>Caisse</span>
+          <span id="badge-caisse" class="hidden px-1.5 py-0.5 text-[10px] rounded-full bg-amber-500 text-white font-bold">0</span>
+        </button>
+        <button data-role="patronne" role="tab" aria-selected="false" class="tab-btn shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-stone-300 hover:text-white hover:bg-stone-800 transition">
+          <i data-lucide="bar-chart-3" class="w-3.5 h-3.5"></i>
+          <span>Patronne</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- TOAST CONTAINER -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none px-2"></div>
+
+  <!-- MAIN CONTENT -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-5 py-5" id="main-view">
+    <!-- Rendered dynamically -->
+  </main>
+
+  <!-- QR CODE MODAL -->
+  <div id="qr-modal" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-stone-200 gap-3">
+        <div>
+          <h2 class="font-bold text-lg text-stone-900">Codes QR Scannables — L'Air Fruité Restaurant</h2>
+          <p class="text-xs text-stone-500">Une fois la page hébergée en ligne, collez son lien ci-dessous pour générer des QR codes scannables par n'importe quel téléphone.</p>
+        </div>
+        <button id="btn-close-qr" class="p-2 rounded-lg hover:bg-stone-100 text-stone-500 shrink-0">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="px-5 py-3 bg-stone-50 border-b border-stone-200 flex flex-col sm:flex-row gap-2 sm:items-center">
+        <label for="qr-base-url" class="text-xs font-semibold text-stone-700 shrink-0">Lien public du menu :</label>
+        <input id="qr-base-url" type="url" placeholder="Ex: https://lair-fruite.netlify.app" class="flex-1 text-xs px-3 py-2 rounded-lg border border-stone-300 bg-white focus:outline-none focus:ring-2 focus:ring-amber-500" />
+        <button id="btn-apply-qr-url" class="px-3.5 py-2 rounded-lg bg-stone-900 hover:bg-amber-600 text-white text-xs font-bold transition shrink-0">Mettre à jour les QR</button>
+      </div>
+      <div id="qr-grid" class="p-5 overflow-y-auto grid grid-cols-2 sm:grid-cols-4 gap-4"></div>
+    </div>
+  </div>
+
+  <!-- GENERIC IN-PAGE MODAL -->
+  <div id="generic-modal" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div id="generic-modal-content" class="bg-white rounded-2xl shadow-2xl max-w-md w-full max-h-[90vh] flex flex-col overflow-hidden"></div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // CONFIGURATION & MENU RÉEL DE L'AIR FRUITÉ RESTAURANT (FCFA)
+    // =========================================================================
+    const STORAGE_KEY = 'lair_fruite_qr_state_v2';
+    const TABLES = [1, 2, 3, 4, 5, 6, 7, 8];
+
+    const STATION_META = {
+      cuisine: { label: 'Cuisine', icon: 'chef-hat', badge: 'bg-orange-100 text-orange-800 border-orange-200' },
+      bar: { label: 'Bar', icon: 'wine', badge: 'bg-sky-100 text-sky-800 border-sky-200' },
+      brasserie: { label: 'Brasserie / Braisés', icon: 'flame', badge: 'bg-violet-100 text-violet-800 border-violet-200' }
+    };
+
+    const STATUS_META = {
+      EN_ATTENTE: { label: 'En attente', class: 'bg-amber-100 text-amber-800 border-amber-300' },
+      EN_PREPARATION: { label: 'En préparation', class: 'bg-blue-100 text-blue-800 border-blue-300' },
+      PRET: { label: 'Prêt à servir', class: 'bg-emerald-100 text-emerald-800 border-emerald-300' },
+      SERVI: { label: 'Servi', class: 'bg-stone-100 text-stone-600 border-stone-300' }
+    };
+
+    // Each menu item supports optional multiple prices/variants (e.g. Alcoolisé / Sans alcool, Grand / Moyen / Petit)
+    const DEFAULT_MENU = [
+      // ==================== COCKTAILS FRUITÉS (BAR) ====================
+      { id: 'cf1', name: 'Ti Punch', station: 'bar', category: 'Cocktails Fruités', price: 4500, variants: [{ label: 'Alcoolisé', price: 4500 }, { label: 'Sans alcool', price: 4000 }], desc: 'Jus de citron vert, sirop de canne, épices secrètes', prepTime: 5, available: true, emoji: '🍹' },
+      { id: 'cf2', name: 'Mojito Vanille / Caramel / Fraise', station: 'bar', category: 'Cocktails Fruités', price: 4500, variants: [{ label: 'Alcoolisé', price: 4500 }, { label: 'Sans alcool', price: 4000 }], desc: 'Menthe fraîche, citron vert, infusion', prepTime: 5, available: true, emoji: '🌿' },
+      { id: 'cf3', name: 'So Fresh', station: 'bar', category: 'Cocktails Fruités', price: 4500, variants: [{ label: 'Alcoolisé', price: 4500 }, { label: 'Sans alcool', price: 4000 }], desc: 'Mix de fruits pressés, pamplemousse jaune et rose, orange, lime', prepTime: 5, available: true, emoji: '🍊' },
+      { id: 'cf4', name: 'Douceur de Concombre', station: 'bar', category: 'Cocktails Fruités', price: 4500, variants: [{ label: 'Alcoolisé', price: 4500 }, { label: 'Sans alcool', price: 4000 }], desc: 'Pulpe de concombre, feuille de menthe fraîche et épices', prepTime: 5, available: true, emoji: '🥒' },
+      { id: 'cf5', name: 'Saveur Chewing-gum dans tes Reins', station: 'bar', category: 'Cocktails Fruités', price: 4500, variants: [{ label: 'Alcoolisé', price: 4500 }, { label: 'Sans alcool', price: 4000 }], desc: 'Mix de chewing-gum, anis, confiseries', prepTime: 5, available: true, emoji: '🍬' },
+      { id: 'cf6', name: 'Punch Tutty Fruity', station: 'bar', category: 'Cocktails Fruités', price: 4500, variants: [{ label: 'Alcoolisé', price: 4500 }, { label: 'Sans alcool', price: 4000 }], desc: 'Mix de fruits multi-vitaminés pressés, citron vert passion', prepTime: 5, available: true, emoji: '🍍' },
+      { id: 'cf7', name: 'Cœur de Passion', station: 'bar', category: 'Cocktails Fruités', price: 4500, variants: [{ label: 'Alcoolisé', price: 4500 }, { label: 'Sans alcool', price: 4000 }], desc: 'Pulpe de passion, jus de mangue, zeste de lime, grenadine', prepTime: 5, available: true, emoji: '❤️' },
+      { id: 'cf8', name: 'Mielleux OBM', station: 'bar', category: 'Cocktails Fruités', price: 5000, desc: 'Mix de mangue, orange, banane', prepTime: 5, available: true, emoji: '🍯' },
+      { id: 'cf9', name: 'Tropical Mangue', station: 'bar', category: 'Cocktails Fruités', price: 4500, variants: [{ label: 'Alcoolisé', price: 4500 }, { label: 'Sans alcool', price: 4000 }], desc: "Pulpe de mangue, chair d'abricot, citron confit", prepTime: 5, available: true, emoji: '🥭' },
+      { id: 'cf10', name: 'Chapeau Pastèque', station: 'bar', category: 'Cocktails Fruités', price: 4500, variants: [{ label: 'Alcoolisé', price: 4500 }, { label: 'Sans alcool', price: 4000 }], desc: 'Mix de pulpe de pastèque, lime, arôme Grand Marnier', prepTime: 5, available: true, emoji: '🍉' },
+      { id: 'cf11', name: 'Destructor Aphrodisiaque', station: 'bar', category: 'Cocktails Fruités', price: 5000, desc: 'Yassoi — Écorces de racines naturelles, racine de gingembre, ginseng', prepTime: 6, available: true, emoji: '⚡' },
+
+      // ==================== COCKTAILS LACTÉS (BAR) ====================
+      { id: 'cl1', name: 'Shake Cerelac', station: 'bar', category: 'Cocktails Lactés', price: 5000, desc: 'Biberon alcoolisé ou sans, crème de lait, extrait de vanille, miel, Cérélac', prepTime: 6, available: true, emoji: '🍼' },
+      { id: 'cl2', name: 'Douceur de Café Cacao', station: 'bar', category: 'Cocktails Lactés', price: 5000, desc: 'Crème de lait, pulpe de choco-cacao et arômes', prepTime: 6, available: true, emoji: '🍫' },
+      { id: 'cl3', name: 'Club Milshake', station: 'bar', category: 'Cocktails Lactés', price: 5000, desc: 'Miel, crème de lait, bâton de vanille', prepTime: 6, available: true, emoji: '🥛' },
+
+      // ==================== AUTRES BOISSONS (BAR / BRASSERIE) ====================
+      { id: 'ab1', name: 'Vins', station: 'bar', category: 'Boissons & Shots', price: 10000, desc: 'Sélection de vins (à partir de 10 000 FCFA)', prepTime: 2, available: true, emoji: '🍷' },
+      { id: 'ab2', name: 'Bières', station: 'brasserie', category: 'Boissons & Shots', price: 1000, desc: 'Bières servies glacées (à partir de 1 000 FCFA)', prepTime: 2, available: true, emoji: '🍺' },
+      { id: 'ab3', name: 'Sodas et Eaux', station: 'bar', category: 'Boissons & Shots', price: 1000, desc: 'Eau minérale, sucreries et softs (à partir de 1 000 FCFA)', prepTime: 1, available: true, emoji: '🥤' },
+      { id: 'ab4', name: 'Shot Plateau', station: 'bar', category: 'Boissons & Shots', price: 8000, variants: [{ label: 'Grand plateau', price: 8000 }, { label: 'Petit plateau', price: 4500 }, { label: 'Verre', price: 1000 }], desc: 'Shots servis en plateau ou au verre', prepTime: 3, available: true, emoji: '🥃' },
+
+      // ==================== BRAISÉS (BRASSERIE) ====================
+      { id: 'br1', name: 'Brochettes (Gésiers, Poulet)', station: 'brasserie', category: 'Braisés', price: 3000, desc: 'Brochettes grillées au feu de bois', prepTime: 12, available: true, emoji: '🍢' },
+      { id: 'br2', name: 'Brochettes (Filets de Bœuf, Écrevisses, Escargots)', station: 'brasserie', category: 'Braisés', price: 3500, desc: 'Assortiment grillé et épicé', prepTime: 14, available: true, emoji: '🔥' },
+      { id: 'br3', name: 'Poulet Boucané à la Persillade', station: 'brasserie', category: 'Braisés', price: 7500, variants: [{ label: 'Entier', price: 7500 }, { label: 'Demi', price: 4500 }], desc: 'Poulet boucané parfumé à la persillade maison', prepTime: 18, available: true, emoji: '🍗' },
+      { id: 'br4', name: 'Poulet Chasseur (Braisé)', station: 'brasserie', category: 'Braisés', price: 10000, desc: 'Spécialité maison braisée et mijotée', prepTime: 20, available: true, emoji: '🍖' },
+      { id: 'br5', name: 'Pintade Lapidée', station: 'brasserie', category: 'Braisés', price: 15000, desc: 'Pintade entière assaisonnée et grillée', prepTime: 25, available: true, emoji: '🔥' },
+      { id: 'br6', name: "Plateau de Gigot d'Agneau et ses Légumes Sautés", station: 'brasserie', category: 'Braisés', price: 25000, desc: "Gigot d'agneau braisé accompagné de légumes sautés", prepTime: 25, available: true, emoji: '🥩' },
+      { id: 'br7', name: 'Cochon de la Coquine', station: 'brasserie', category: 'Braisés', price: 10000, desc: 'Viande de porc braisée façon L’Air Fruité', prepTime: 20, available: true, emoji: '🥓' },
+      { id: 'br8', name: 'Agouti / Hérisson Boucané à ma Persillade', station: 'brasserie', category: 'Braisés', price: 10000, desc: 'Gibier boucané et persillade maison', prepTime: 22, available: true, emoji: '🍖' },
+      { id: 'br9', name: 'Queue de Bœuf Cuite en Bambou', station: 'brasserie', category: 'Braisés', price: 15000, desc: 'Cuisson lente traditionnelle en bambou', prepTime: 25, available: true, emoji: '🎋' },
+      { id: 'br10', name: 'Crabes Femelles / Mâles', station: 'brasserie', category: 'Braisés', price: 5000, variants: [{ label: 'Femelles', price: 5000 }, { label: 'Mâles', price: 4500 }], desc: 'Crabes frais assaisonnés et braisés', prepTime: 18, available: true, emoji: '🦀' },
+
+      // ==================== SOUPES ET FRUITS DE MER (CUISINE) ====================
+      { id: 'sf1', name: 'Soupe du Pêcheur', station: 'cuisine', category: 'Soupes & Fruits de Mer', price: 20000, variants: [{ label: 'Grand', price: 20000 }, { label: 'Moyen', price: 15000 }, { label: 'Petit', price: 12000 }], desc: 'Bouillon parfumé aux poissons et fruits de mer frais', prepTime: 22, available: true, emoji: '🍲' },
+      { id: 'sf2', name: 'Kédjenou de Pondeuse', station: 'cuisine', category: 'Soupes & Fruits de Mer', price: 12000, variants: [{ label: 'Grand', price: 12000 }, { label: 'Petit', price: 7000 }], desc: "Poule pondeuse mijotée à l'étouffée aux épices locales", prepTime: 22, available: true, emoji: '🐔' },
+      { id: 'sf3', name: 'Plateau Hawaïen (Fruits de Mer)', station: 'cuisine', category: 'Soupes & Fruits de Mer', price: 35000, variants: [{ label: 'Grand', price: 35000 }, { label: 'Moyen', price: 25000 }], desc: 'Grand assortiment de fruits de mer façon maison', prepTime: 28, available: true, emoji: '🦐' },
+      { id: 'sf4', name: 'Lapin Sur commande (Boucané, Sauté, Kédjenou)', station: 'cuisine', category: 'Soupes & Fruits de Mer', price: 18000, desc: 'Préparé uniquement sur commande selon votre choix', prepTime: 30, available: true, emoji: '🐇' },
+      { id: 'sf5', name: 'Pintade Mystère', station: 'cuisine', category: 'Soupes & Fruits de Mer', price: 18000, desc: 'Recette exclusive de la maison', prepTime: 25, available: true, emoji: '🍲' },
+      { id: 'sf6', name: "Pendus d'Escargots en Coquille", station: 'cuisine', category: 'Soupes & Fruits de Mer', price: 10000, desc: 'Escargots frais préparés en coquille', prepTime: 18, available: true, emoji: '🐚' },
+      { id: 'sf7', name: 'Poulet Chasseur (Cuisine)', station: 'cuisine', category: 'Soupes & Fruits de Mer', price: 10000, desc: 'Poulet mijoté sauce chasseur aux légumes', prepTime: 20, available: true, emoji: '🍗' },
+      { id: 'sf8', name: 'Poulet Africain Sur commande', station: 'cuisine', category: 'Soupes & Fruits de Mer', price: 15000, desc: 'Poulet africain préparé sur commande', prepTime: 28, available: true, emoji: '🐓' },
+      { id: 'sf9', name: 'Escargots Sautés', station: 'cuisine', category: 'Soupes & Fruits de Mer', price: 10000, desc: 'Escargots sautés aux aromates et piment doux', prepTime: 16, available: true, emoji: '🍽️' },
+
+      // ==================== GARNITURES (CUISINE) ====================
+      { id: 'ga1', name: 'Attiéké', station: 'cuisine', category: 'Garnitures', price: 500, desc: 'Semoule de manioc fraîche', prepTime: 3, available: true, emoji: '🥣' },
+      { id: 'ga2', name: 'Alloco', station: 'cuisine', category: 'Garnitures', price: 1500, desc: 'Bananes plantain mûres frites', prepTime: 7, available: true, emoji: '🍌' },
+      { id: 'ga3', name: 'Frites', station: 'cuisine', category: 'Garnitures', price: 1000, desc: 'Frites de pomme de terre croustillantes', prepTime: 7, available: true, emoji: '🍟' },
+      { id: 'ga4', name: 'Igname Frites', station: 'cuisine', category: 'Garnitures', price: 1500, desc: "Bâtonnets d'igname frits dorés", prepTime: 8, available: true, emoji: '🥔' },
+      { id: 'ga5', name: 'Igname Vapeur', station: 'cuisine', category: 'Garnitures', price: 1500, desc: "Tranches d'igname cuites à la vapeur", prepTime: 10, available: true, emoji: '🍽️' },
+      { id: 'ga6', name: 'Claclo', station: 'cuisine', category: 'Garnitures', price: 2500, desc: 'Beignets de banane plantain mûre épicés', prepTime: 10, available: true, emoji: '🥞' },
+      { id: 'ga7', name: 'Riz', station: 'cuisine', category: 'Garnitures', price: 1000, desc: 'Riz blanc cuit vapeur', prepTime: 4, available: true, emoji: '🍚' },
+      { id: 'ga8', name: "Gratin d'Igname / Pomme de Terre", station: 'cuisine', category: 'Garnitures', price: 5000, desc: 'Gratin doré au four', prepTime: 15, available: true, emoji: '🧀' },
+
+      // ==================== DESSERTS (CUISINE) ====================
+      { id: 'de1', name: 'Salade de Fruits', station: 'cuisine', category: 'Desserts', price: 3000, variants: [{ label: 'Grand', price: 3000 }, { label: 'Petit', price: 2000 }], desc: 'Fruits tropicaux frais de saison', prepTime: 6, available: true, emoji: 'Fruit'.replace('Fruit','🍉') },
+      { id: 'de2', name: 'Cédoux', station: 'cuisine', category: 'Desserts', price: 3000, variants: [{ label: 'Grand', price: 3000 }, { label: 'Petit', price: 2000 }], desc: 'Dessert doux maison', prepTime: 5, available: true, emoji: '🍨' },
+      { id: 'de3', name: 'Dêguê Caviar', station: 'cuisine', category: 'Desserts', price: 3000, variants: [{ label: 'Grand', price: 3000 }, { label: 'Petit', price: 2000 }], desc: 'Couscous de mil au yaourt sucré façon L’Air Fruité', prepTime: 5, available: true, emoji: '🍧' }
+    ];
+
+    function generateToken(tableNum) {
+      return `TBL-${tableNum}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
+    }
+
+    function createInitialState() {
+      const now = Date.now();
+      return {
+        currentRole: 'client',
+        selectedTable: 1,
+        menuCategory: 'tous',
+        clientSubTab: 'menu',
+        soundEnabled: true,
+        qrBaseUrl: '',
+        orderSeq: 104,
+        ticketSeq: 208,
+        taskSeq: 304,
+        menu: JSON.parse(JSON.stringify(DEFAULT_MENU)),
+        tableTokens: Object.fromEntries(TABLES.map(t => [t, generateToken(t)])),
+        cart: {}, // { "itemId::variantLabel": { id, name, station, price, qty, note, variantLabel } }
+        paidInvoices: [
+          {
+            id: 'FAC-9001', table: 5, total: 24500, method: 'Wave', closedAt: now - 48 * 60000,
+            byStation: { cuisine: 12000, brasserie: 7500, bar: 5000 }
+          },
+          {
+            id: 'FAC-9002', table: 3, total: 33000, method: 'Espèces', closedAt: now - 25 * 60000,
+            byStation: { cuisine: 15000, brasserie: 10000, bar: 8000 }
+          }
+        ],
+        tickets: [
+          {
+            id: 'TK-201', orderId: 'CMD-101', table: 2, station: 'cuisine', status: 'EN_PREPARATION',
+            createdAt: now - 9 * 60000,
+            items: [
+              { id: 'sf1', name: 'Soupe du Pêcheur (Moyen)', qty: 1, price: 15000, note: 'Piment à part' },
+              { id: 'ga1', name: 'Attiéké', qty: 2, price: 500, note: '' }
+            ]
+          },
+          {
+            id: 'TK-202', orderId: 'CMD-101', table: 2, station: 'bar', status: 'PRET',
+            createdAt: now - 9 * 60000,
+            items: [
+              { id: 'cf2', name: 'Mojito Vanille / Caramel / Fraise (Alcoolisé)', qty: 2, price: 4500, note: 'Fraise' }
+            ]
+          },
+          {
+            id: 'TK-203', orderId: 'CMD-102', table: 4, station: 'brasserie', status: 'EN_ATTENTE',
+            createdAt: now - 4 * 60000,
+            items: [
+              { id: 'br3', name: 'Poulet Boucané à la Persillade (Entier)', qty: 1, price: 7500, note: 'Bien doré' },
+              { id: 'ab2', name: 'Bières', qty: 2, price: 1000, note: 'Très glacées' }
+            ]
+          },
+          {
+            id: 'TK-204', orderId: 'CMD-102', table: 4, station: 'bar', status: 'EN_ATTENTE',
+            createdAt: now - 4 * 60000,
+            items: [
+              { id: 'cl1', name: 'Shake Cerelac', qty: 1, price: 5000, note: 'Sans alcool' }
+            ]
+          },
+          {
+            id: 'TK-205', orderId: 'CMD-103', table: 7, station: 'brasserie', status: 'PRET',
+            createdAt: now - 11 * 60000,
+            items: [
+              { id: 'br10', name: 'Crabes Femelles / Mâles (Femelles)', qty: 1, price: 5000, note: '' },
+              { id: 'br1', name: 'Brochettes (Gésiers, Poulet)', qty: 1, price: 3000, note: '' }
+            ]
+          }
+        ],
+        boyTasks: [
+          { id: 'TSK-301', table: 3, text: 'Débarrasser et dresser la table après paiement', status: 'A_FAIRE', createdAt: now - 6 * 60000 },
+          { id: 'TSK-302', table: 2, text: 'Apporter seau à glaçons & verres supplémentaires', status: 'EN_COURS', createdAt: now - 3 * 60000 },
+          { id: 'TSK-303', table: 7, text: 'Apporter rince-doigts & serviettes chaudes', status: 'A_FAIRE', createdAt: now - 2 * 60000 }
+        ],
+        caisseSplit: { table: null, people: 2 }
+      };
+    }
+
+    let state = loadState();
+    let patronneChart = null;
+    let isSubmittingOrder = false;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.menu) && Array.isArray(parsed.tickets)) {
+            return parsed;
+          }
+        }
+      } catch (e) {}
+      return createInitialState();
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    // =========================================================================
+    // HELPERS
+    // =========================================================================
+    function formatFCFA(amount) {
+      return Number(amount || 0).toLocaleString('fr-FR') + ' FCFA';
+    }
+
+    function elapsedMinutes(ts) {
+      const m = Math.max(0, Math.floor((Date.now() - ts) / 60000));
+      return m === 0 ? "à l'instant" : `il y a ${m} min`;
+    }
+
+    function playChime(type = 'info') {
+      if (!state.soundEnabled) return;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(type === 'ready' ? 784 : 523.25, ctx.currentTime);
+        if (type === 'ready') {
+          osc.frequency.setValueAtTime(1046.5, ctx.currentTime + 0.12);
+        }
+        gain.gain.setValueAtTime(0.08, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.36);
+      } catch (e) {}
+    }
+
+    function showToast(msg, variant = 'info') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        info: 'bg-stone-900 text-white border-stone-700',
+        success: 'bg-emerald-700 text-white border-emerald-600',
+        warning: 'bg-amber-600 text-white border-amber-500'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto border px-3.5 py-2.5 rounded-xl shadow-lg text-xs font-medium flex items-center gap-2 fade-in ${colors[variant] || colors.info}`;
+      el.innerHTML = `<i data-lucide="${variant === 'success' ? 'check-circle-2' : 'bell'}" class="w-4 h-4 shrink-0"></i><span>${msg}</span>`;
+      container.appendChild(el);
+      if (window.lucide) lucide.createIcons({ nodes: [el] });
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => el.remove(), 260);
+      }, 3200);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, s => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[s]));
+    }
+
+    function getCartItems() {
+      return Object.entries(state.cart)
+        .filter(([, v]) => v && v.qty > 0)
+        .map(([cartKey, v]) => ({ ...v, cartKey }));
+    }
+
+    function getCartTotal() {
+      return getCartItems().reduce((sum, i) => sum + i.price * i.qty, 0);
+    }
+
+    function getTableTickets(tableNum) {
+      return state.tickets.filter(t => t.table === tableNum);
+    }
+
+    function getTableTotal(tableNum) {
+      return getTableTickets(tableNum).reduce(
+        (sum, t) => sum + t.items.reduce((s, i) => s + i.price * i.qty, 0), 0
+      );
+    }
+
+    function getActiveTables() {
+      const set = new Set(state.tickets.map(t => t.table));
+      return Array.from(set).sort((a, b) => a - b);
+    }
+
+    function updateBadges() {
+      const setBadge = (id, count) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (count > 0) {
+          el.textContent = count;
+          el.classList.remove('hidden');
+        } else {
+          el.classList.add('hidden');
+        }
+      };
+      setBadge('badge-cuisine', state.tickets.filter(t => t.station === 'cuisine' && (t.status === 'EN_ATTENTE' || t.status === 'EN_PREPARATION')).length);
+      setBadge('badge-bar', state.tickets.filter(t => t.station === 'bar' && (t.status === 'EN_ATTENTE' || t.status === 'EN_PREPARATION')).length);
+      setBadge('badge-brasserie', state.tickets.filter(t => t.station === 'brasserie' && (t.status === 'EN_ATTENTE' || t.status === 'EN_PREPARATION')).length);
+      setBadge('badge-serveurs', state.tickets.filter(t => t.status === 'PRET').length + state.boyTasks.filter(k => k.status !== 'TERMINE').length);
+      setBadge('badge-caisse', getActiveTables().length);
+    }
+
+    function addToCart(itemId, variantIdx = null) {
+      const item = state.menu.find(m => m.id === itemId);
+      if (!item || !item.available) return;
+      let price = item.price;
+      let label = '';
+      if (Array.isArray(item.variants) && item.variants.length > 0 && variantIdx !== null && item.variants[variantIdx]) {
+        price = item.variants[variantIdx].price;
+        label = item.variants[variantIdx].label;
+      }
+      const key = label ? `${item.id}::${label}` : item.id;
+      const displayName = label ? `${item.name} (${label})` : item.name;
+      if (!state.cart[key]) {
+        state.cart[key] = { id: item.id, name: displayName, emoji: item.emoji, station: item.station, price, qty: 0, note: '' };
+      }
+      state.cart[key].qty += 1;
+      saveState();
+      render();
+    }
+
+    function decFromCart(cartKey) {
+      if (state.cart[cartKey]) {
+        state.cart[cartKey].qty -= 1;
+        if (state.cart[cartKey].qty <= 0) delete state.cart[cartKey];
+        saveState();
+        render();
+      }
+    }
+
+    // Fallback SVG QR pattern if qrcode.min.js cannot load
+    function renderFallbackQrSvg(seedText, size = 112) {
+      const n = 21;
+      let hash = 2166136261;
+      for (let i = 0; i < seedText.length; i++) {
+        hash ^= seedText.charCodeAt(i);
+        hash = Math.imul(hash, 16777619);
+      }
+      const nextBit = () => {
+        hash = Math.imul(hash ^ (hash >>> 15), 2246822507);
+        hash = Math.imul(hash ^ (hash >>> 13), 3266489909);
+        return ((hash >>> 0) & 1) === 1;
+      };
+      const isFinder = (r, c) => (r < 7 && c < 7) || (r < 7 && c >= n - 7) || (r >= n - 7 && c < 7);
+      const finderVal = (r, c) => {
+        const lr = r < 7 ? r : r >= n - 7 ? r - (n - 7) : r;
+        const lc = c < 7 ? c : c >= n - 7 ? c - (n - 7) : c;
+        if (lr === 0 || lr === 6 || lc === 0 || lc === 6) return 1;
+        if (lr >= 2 && lr <= 4 && lc >= 2 && lc <= 4) return 1;
+        return 0;
+      };
+      const cell = size / n;
+      let rects = '';
+      for (let r = 0; r < n; r++) {
+        for (let c = 0; c < n; c++) {
+          let on = false;
+          if (isFinder(r, c)) on = finderVal(r, c) === 1;
+          else if ((r === 7 && c < 8) || (c === 7 && r < 8) || (r === 7 && c >= n - 8) || (c === n - 8 && r < 8) || (r === n - 8 && c < 8) || (c === 7 && r >= n - 8)) on = false;
+          else on = nextBit();
+          if (on) rects += `<rect x="${(c * cell).toFixed(2)}" y="${(r * cell).toFixed(2)}" width="${(cell + 0.1).toFixed(2)}" height="${(cell + 0.1).toFixed(2)}" fill="#1c1917"/>`;
+        }
+      }
+      return `<svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" class="mx-auto rounded-lg bg-white p-1 border border-stone-200">${rects}</svg>`;
+    }
+
+    // =========================================================================
+    // RENDER DISPATCHER
+    // =========================================================================
+    function render() {
+      document.querySelectorAll('#role-nav .tab-btn').forEach(btn => {
+        btn.setAttribute('aria-selected', btn.dataset.role === state.currentRole ? 'true' : 'false');
+      });
+      updateBadges();
+
+      const soundBtn = document.getElementById('btn-sound');
+      if (soundBtn) soundBtn.innerHTML = `<i data-lucide="${state.soundEnabled ? 'volume-2' : 'volume-x'}" class="w-4 h-4"></i>`;
+
+      if (patronneChart) {
+        patronneChart.destroy();
+        patronneChart = null;
+      }
+
+      const main = document.getElementById('main-view');
+      if (state.currentRole === 'client') renderClientView(main);
+      else if (['cuisine', 'bar', 'brasserie'].includes(state.currentRole)) renderStationKDS(main, state.currentRole);
+      else if (state.currentRole === 'serveurs') renderServeursView(main);
+      else if (state.currentRole === 'caisse') renderCaisseView(main);
+      else if (state.currentRole === 'patronne') renderPatronneView(main);
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // =========================================================================
+    // 1. CLIENT (MENU L'AIR FRUITÉ & FACTURE EN DIRECT)
+    // =========================================================================
+    function renderClientView(container) {
+      const tableNum = state.selectedTable;
+      const token = state.tableTokens[tableNum];
+      const cartItems = getCartItems();
+      const cartTotal = getCartTotal();
+      const cartCount = cartItems.reduce((s, i) => s + i.qty, 0);
+      const tableTickets = getTableTickets(tableNum);
+      const tableTotal = getTableTotal(tableNum);
+
+      const categories = [
+        'tous',
+        'Cocktails Fruités',
+        'Cocktails Lactés',
+        'Boissons & Shots',
+        'Braisés',
+        'Soupes & Fruits de Mer',
+        'Garnitures',
+        'Desserts'
+      ];
+
+      const filteredMenu = state.menu.filter(m => state.menuCategory === 'tous' || m.category === state.menuCategory);
+
+      container.innerHTML = `
+        <div class="fade-in max-w-6xl mx-auto">
+          <!-- Restaurant Banner -->
+          <div class="bg-gradient-to-r from-stone-900 via-stone-800 to-amber-950 text-white rounded-2xl p-4 sm:p-5 mb-5 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="flex items-center gap-3.5">
+              <div class="w-12 h-12 rounded-xl bg-amber-600/20 border border-amber-500/40 flex items-center justify-center shrink-0">
+                <i data-lucide="utensils-crossed" class="w-6 h-6 text-amber-400"></i>
+              </div>
+              <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <h1 class="font-bold text-lg">L'Air Fruité Restaurant · Table ${tableNum}</h1>
+                  <span class="px-2 py-0.5 text-[10px] font-mono bg-stone-700 text-amber-300 rounded-md">${token}</span>
+                </div>
+                <p class="text-xs text-stone-300 mt-0.5">Cocktails fruités & lactés, Braisés, Soupes & Fruits de mer, Garnitures et Desserts.</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <label for="select-table" class="text-xs text-stone-300">Table :</label>
+              <select id="select-table" class="bg-stone-800 border border-stone-600 text-white text-xs font-semibold rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-amber-500">
+                ${TABLES.map(t => `<option value="${t}" ${t === tableNum ? 'selected' : ''}>Table ${t}${getTableTickets(t).length ? ' (Active)' : ''}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+
+          <!-- Client Sub-tabs -->
+          <div class="flex items-center justify-between gap-3 mb-4 flex-wrap">
+            <div class="inline-flex bg-white p-1 rounded-xl border border-stone-200 shadow-sm">
+              <button id="subtab-menu" class="px-4 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition ${state.clientSubTab === 'menu' ? 'bg-stone-900 text-white' : 'text-stone-600 hover:bg-stone-100'}">
+                <i data-lucide="book-open" class="w-3.5 h-3.5"></i>
+                Nos Menus (${state.menu.length})
+              </button>
+              <button id="subtab-facture" class="px-4 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition ${state.clientSubTab === 'facture' ? 'bg-stone-900 text-white' : 'text-stone-600 hover:bg-stone-100'}">
+                <i data-lucide="receipt-text" class="w-3.5 h-3.5"></i>
+                Ma Facture (${formatFCFA(tableTotal)})
+              </button>
+            </div>
+
+            <button id="btn-call-boy-client" class="px-3 py-2 rounded-xl bg-white border border-stone-200 hover:border-amber-400 text-xs font-semibold text-stone-700 flex items-center gap-1.5 shadow-sm transition">
+              <i data-lucide="hand" class="w-3.5 h-3.5 text-amber-600"></i>
+              Appeler le serveur / boy
+            </button>
+          </div>
+
+          ${state.clientSubTab === 'menu' ? `
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
+              <!-- Menu Column -->
+              <div class="lg:col-span-2">
+                <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-3">
+                  ${categories.map(c => `
+                    <button data-cat="${escapeHtml(c)}" class="cat-pill shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold border transition ${state.menuCategory === c ? 'bg-amber-600 text-white border-amber-600 shadow-sm' : 'bg-white text-stone-700 border-stone-200 hover:border-amber-400'}">
+                      ${c === 'tous' ? 'Tous les menus' : escapeHtml(c)}
+                    </button>
+                  `).join('')}
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  ${filteredMenu.map(item => {
+                    const sm = STATION_META[item.station];
+                    const hasVariants = Array.isArray(item.variants) && item.variants.length > 0;
+                    return `
+                      <div class="bg-white rounded-2xl border border-stone-200 p-4 flex flex-col justify-between shadow-sm transition ${!item.available ? 'opacity-60' : 'hover:shadow-md'}">
+                        <div>
+                          <div class="flex items-start justify-between gap-2 mb-1.5">
+                            <span class="text-2xl">${item.emoji}</span>
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold border ${sm.badge} flex items-center gap-1">
+                              <i data-lucide="${sm.icon}" class="w-3 h-3"></i>
+                              ${sm.label}
+                            </span>
+                          </div>
+                          <div class="text-[10px] uppercase tracking-wider font-bold text-amber-700">${escapeHtml(item.category)}</div>
+                          <h3 class="font-bold text-stone-900 text-sm mt-0.5">${escapeHtml(item.name)}</h3>
+                          <p class="text-xs text-stone-500 mt-1 leading-relaxed">${escapeHtml(item.desc)}</p>
+                        </div>
+
+                        <div class="mt-4 pt-3 border-t border-stone-100">
+                          ${!item.available ? `
+                            <div class="flex items-center justify-between">
+                              <span class="font-extrabold text-sm text-stone-500">${formatFCFA(item.price)}</span>
+                              <span class="text-[11px] font-semibold text-rose-600 bg-rose-50 px-2.5 py-1 rounded-lg border border-rose-200">Rupture</span>
+                            </div>
+                          ` : hasVariants ? `
+                            <div class="flex flex-wrap gap-1.5">
+                              ${item.variants.map((v, idx) => `
+                                <button data-add-var="${item.id}" data-var-idx="${idx}" class="btn-add-variant flex-1 min-w-[95px] px-2.5 py-1.5 rounded-xl bg-stone-900 hover:bg-amber-600 text-white text-[11px] font-semibold transition flex flex-col items-center leading-tight">
+                                  <span class="opacity-85 text-[10px]">${escapeHtml(v.label)}</span>
+                                  <span class="font-extrabold">${v.price.toLocaleString('fr-FR')} F</span>
+                                </button>
+                              `).join('')}
+                            </div>
+                          ` : `
+                            <div class="flex items-center justify-between">
+                              <div class="font-extrabold text-sm text-stone-900">${formatFCFA(item.price)}</div>
+                              <button data-add="${item.id}" class="btn-add-simple px-3.5 py-1.5 rounded-xl bg-stone-900 hover:bg-amber-600 text-white text-xs font-semibold flex items-center gap-1 transition">
+                                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                                Ajouter
+                              </button>
+                            </div>
+                          `}
+                        </div>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+                <p class="text-[11px] text-stone-400 italic mt-4 text-center">Recettes exclusives uniquement sur commande.</p>
+              </div>
+
+              <!-- Cart / Panier Sticky Card -->
+              <div class="bg-white rounded-2xl border border-stone-200 shadow-sm p-4 lg:sticky lg:top-32">
+                <div class="flex items-center justify-between pb-3 border-b border-stone-100">
+                  <div class="flex items-center gap-2">
+                    <i data-lucide="shopping-bag" class="w-4 h-4 text-amber-600"></i>
+                    <h2 class="font-bold text-sm text-stone-900">Votre Commande</h2>
+                  </div>
+                  <span class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-amber-100 text-amber-800">${cartCount} art.</span>
+                </div>
+
+                ${cartItems.length === 0 ? `
+                  <div class="py-8 text-center text-stone-400">
+                    <i data-lucide="shopping-cart" class="w-8 h-8 mx-auto mb-2 opacity-40"></i>
+                    <p class="text-xs">Sélectionnez vos cocktails, braisés, soupes ou garnitures pour lancer la commande.</p>
+                  </div>
+                ` : `
+                  <div class="divide-y divide-stone-100 max-h-72 overflow-y-auto my-2">
+                    ${cartItems.map(i => `
+                      <div class="py-2.5">
+                        <div class="flex items-start justify-between gap-2">
+                          <div class="flex-1 min-w-0">
+                            <div class="text-xs font-bold text-stone-900">${i.emoji} ${escapeHtml(i.name)}</div>
+                            <div class="text-[10px] text-stone-500">→ ${STATION_META[i.station].label} · ${formatFCFA(i.price)}</div>
+                          </div>
+                          <div class="flex items-center gap-1.5 shrink-0">
+                            <button data-dec-key="${escapeHtml(i.cartKey)}" class="btn-dec-key w-6 h-6 rounded bg-stone-100 hover:bg-stone-200 text-xs font-bold">-</button>
+                            <span class="text-xs font-bold w-4 text-center">${i.qty}</span>
+                            <button data-inc-key="${escapeHtml(i.cartKey)}" class="btn-inc-key w-6 h-6 rounded bg-stone-100 hover:bg-stone-200 text-xs font-bold">+</button>
+                          </div>
+                        </div>
+                        <input data-note-key="${escapeHtml(i.cartKey)}" value="${escapeHtml(i.note)}" placeholder="Précision (ex: parfum, cuisson, piment...)" class="input-cart-note mt-1.5 w-full text-[11px] px-2 py-1 rounded-lg bg-stone-50 border border-stone-200 focus:outline-none focus:border-amber-400" />
+                      </div>
+                    `).join('')}
+                  </div>
+
+                  <div class="bg-stone-50 rounded-xl p-2.5 my-3 text-[11px] text-stone-600 border border-stone-100">
+                    <div class="font-semibold text-stone-700 mb-1 flex items-center gap-1">
+                      <i data-lucide="split" class="w-3 h-3 text-amber-600"></i>
+                      Routage automatique :
+                    </div>
+                    <div class="flex flex-wrap gap-1.5">
+                      ${['cuisine', 'bar', 'brasserie'].map(st => {
+                        const c = cartItems.filter(x => x.station === st).reduce((s, x) => s + x.qty, 0);
+                        return c > 0 ? `<span class="px-2 py-0.5 rounded-md border ${STATION_META[st].badge} font-semibold">${STATION_META[st].label}: ${c}</span>` : '';
+                      }).join('')}
+                    </div>
+                  </div>
+
+                  <div class="flex items-center justify-between py-2 border-t border-stone-100">
+                    <span class="text-xs font-semibold text-stone-600">Sous-total</span>
+                    <span class="text-base font-extrabold text-stone-900">${formatFCFA(cartTotal)}</span>
+                  </div>
+
+                  <button id="btn-submit-order" class="w-full mt-2 py-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-md transition">
+                    <i data-lucide="send" class="w-4 h-4"></i>
+                    Envoyer la commande
+                  </button>
+                `}
+              </div>
+            </div>
+          ` : `
+            <!-- CLIENT LIVE BILL -->
+            <div class="max-w-2xl mx-auto bg-white rounded-2xl border border-stone-200 shadow-sm overflow-hidden">
+              <div class="bg-stone-900 text-white px-5 py-4 flex items-center justify-between">
+                <div>
+                  <h2 class="font-bold text-base">Ma Facture — Table ${tableNum}</h2>
+                  <p class="text-[11px] text-stone-400">Suivi en temps réel de toutes vos commandes</p>
+                </div>
+                <span class="font-extrabold text-lg text-amber-400">${formatFCFA(tableTotal)}</span>
+              </div>
+              <div class="p-5">
+                ${tableTickets.length === 0 ? `
+                  <div class="py-10 text-center text-stone-400">
+                    <i data-lucide="receipt" class="w-10 h-10 mx-auto mb-2 opacity-30"></i>
+                    <p class="text-sm font-medium text-stone-600">Aucune commande sur la Table ${tableNum}.</p>
+                    <p class="text-xs mt-1">Allez dans l'onglet Nos Menus pour commander.</p>
+                  </div>
+                ` : `
+                  <div class="space-y-3">
+                    ${tableTickets.map(tk => {
+                      const sm = STATION_META[tk.station];
+                      const st = STATUS_META[tk.status];
+                      return `
+                        <div class="border border-stone-200 rounded-xl p-3.5 station-${tk.station}">
+                          <div class="flex items-center justify-between gap-2 mb-2 flex-wrap">
+                            <div class="flex items-center gap-2">
+                              <span class="text-xs font-bold text-stone-900">${tk.orderId}</span>
+                              <span class="px-2 py-0.5 text-[10px] font-semibold rounded-full border ${sm.badge}">${sm.label}</span>
+                              <span class="text-[10px] text-stone-400">${elapsedMinutes(tk.createdAt)}</span>
+                            </div>
+                            <span class="px-2.5 py-0.5 text-[10px] font-bold rounded-full border ${st.class}">${st.label}</span>
+                          </div>
+                          <ul class="space-y-1">
+                            ${tk.items.map(i => `
+                              <li class="flex items-center justify-between text-xs">
+                                <span class="text-stone-800"><b>${i.qty}×</b> ${escapeHtml(i.name)} ${i.note ? `<span class="text-stone-400 italic">(${escapeHtml(i.note)})</span>` : ''}</span>
+                                <span class="font-semibold text-stone-700">${formatFCFA(i.price * i.qty)}</span>
+                              </li>
+                            `).join('')}
+                          </ul>
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>
+                  <div class="mt-5 pt-4 border-t-2 border-dashed border-stone-200 flex items-center justify-between">
+                    <div>
+                      <div class="text-xs text-stone-500">Total net à payer</div>
+                      <div class="text-[11px] text-stone-400">Réglez en caisse ou auprès du serveur</div>
+                    </div>
+                    <div class="text-2xl font-extrabold text-stone-900">${formatFCFA(tableTotal)}</div>
+                  </div>
+                `}
+              </div>
+            </div>
+          `}
+        </div>
+      `;
+
+      // Bindings
+      document.getElementById('select-table')?.addEventListener('change', e => {
+        state.selectedTable = Number(e.target.value);
+        state.cart = {};
+        saveState();
+        render();
+      });
+      document.getElementById('subtab-menu')?.addEventListener('click', () => { state.clientSubTab = 'menu'; saveState(); render(); });
+      document.getElementById('subtab-facture')?.addEventListener('click', () => { state.clientSubTab = 'facture'; saveState(); render(); });
+      document.getElementById('btn-call-boy-client')?.addEventListener('click', () => openCallBoyModal(state.selectedTable));
+
+      document.querySelectorAll('.cat-pill').forEach(btn => {
+        btn.addEventListener('click', () => { state.menuCategory = btn.dataset.cat; render(); });
+      });
+      document.querySelectorAll('.btn-add-simple').forEach(btn => {
+        btn.addEventListener('click', () => addToCart(btn.dataset.add, null));
+      });
+      document.querySelectorAll('.btn-add-variant').forEach(btn => {
+        btn.addEventListener('click', () => addToCart(btn.dataset.addVar, Number(btn.dataset.varIdx)));
+      });
+      document.querySelectorAll('.btn-inc-key').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const k = btn.dataset.incKey;
+          if (state.cart[k]) { state.cart[k].qty += 1; saveState(); render(); }
+        });
+      });
+      document.querySelectorAll('.btn-dec-key').forEach(btn => {
+        btn.addEventListener('click', () => decFromCart(btn.dataset.decKey));
+      });
+      document.querySelectorAll('.input-cart-note').forEach(inp => {
+        inp.addEventListener('input', e => {
+          const k = e.target.dataset.noteKey;
+          if (state.cart[k]) { state.cart[k].note = e.target.value; saveState(); }
+        });
+      });
+      document.getElementById('btn-submit-order')?.addEventListener('click', submitOrder);
+    }
+
+    function submitOrder() {
+      if (isSubmittingOrder) return;
+      const items = getCartItems();
+      if (items.length === 0) return;
+      isSubmittingOrder = true;
+
+      const orderId = `CMD-${++state.orderSeq}`;
+      const now = Date.now();
+      const grouped = { cuisine: [], bar: [], brasserie: [] };
+      items.forEach(item => {
+        grouped[item.station].push({ id: item.id, name: item.name, qty: item.qty, price: item.price, note: item.note || '' });
+      });
+
+      const createdStations = [];
+      ['cuisine', 'bar', 'brasserie'].forEach(st => {
+        if (grouped[st].length > 0) {
+          state.tickets.unshift({
+            id: `TK-${++state.ticketSeq}`, orderId, table: state.selectedTable,
+            station: st, status: 'EN_ATTENTE', createdAt: now, items: grouped[st]
+          });
+          createdStations.push(STATION_META[st].label);
+        }
+      });
+
+      state.cart = {};
+      state.clientSubTab = 'facture';
+      saveState();
+      playChime('info');
+      showToast(`${orderId} envoyée vers : ${createdStations.join(', ')}`, 'success');
+      render();
+      setTimeout(() => { isSubmittingOrder = false; }, 350);
+    }
+
+    // =========================================================================
+    // 2. STATION KDS (CUISINE / BAR / BRASSERIE)
+    // =========================================================================
+    function renderStationKDS(container, station) {
+      const meta = STATION_META[station];
+      const tickets = state.tickets.filter(t => t.station === station);
+      const pending = tickets.filter(t => t.status === 'EN_ATTENTE');
+      const preparing = tickets.filter(t => t.status === 'EN_PREPARATION');
+      const ready = tickets.filter(t => t.status === 'PRET');
+
+      const renderColumn = (title, list, accentClass, actionBtn) => `
+        <div class="bg-stone-200/60 rounded-2xl p-3 flex flex-col gap-3 min-h-[260px]">
+          <div class="flex items-center justify-between px-1">
+            <h3 class="font-bold text-xs uppercase tracking-wider text-stone-700">${title}</h3>
+            <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${accentClass}">${list.length}</span>
+          </div>
+          ${list.length === 0 ? `<div class="flex-1 flex items-center justify-center text-xs text-stone-400 italic py-8">Aucun ticket</div>` : list.map(tk => `
+            <div class="bg-white rounded-xl border border-stone-200 shadow-sm p-3.5 station-${station} fade-in">
+              <div class="flex items-center justify-between mb-2">
+                <span class="px-2 py-0.5 rounded-lg bg-stone-900 text-white text-xs font-extrabold">Table ${tk.table}</span>
+                <div class="text-right">
+                  <div class="text-[11px] font-bold text-stone-700">${tk.orderId}</div>
+                  <div class="text-[10px] text-stone-400">${elapsedMinutes(tk.createdAt)}</div>
+                </div>
+              </div>
+              <ul class="space-y-1.5 py-2 border-y border-stone-100">
+                ${tk.items.map(i => `
+                  <li class="text-sm font-semibold text-stone-900">
+                    <span class="inline-block w-6 text-amber-700 font-extrabold">${i.qty}×</span>
+                    ${escapeHtml(i.name)}
+                    ${i.note ? `<div class="ml-6 text-[11px] font-medium text-rose-600 bg-rose-50 px-2 py-0.5 rounded mt-0.5 inline-block">Note : ${escapeHtml(i.note)}</div>` : ''}
+                  </li>
+                `).join('')}
+              </ul>
+              <div class="mt-3">${actionBtn(tk)}</div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+
+      container.innerHTML = `
+        <div class="fade-in">
+          <div class="flex items-center justify-between mb-4 flex-wrap gap-3">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl flex items-center justify-center border ${meta.badge}">
+                <i data-lucide="${meta.icon}" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <h1 class="font-bold text-lg text-stone-900">Écran KDS — ${meta.label}</h1>
+                <p class="text-xs text-stone-500">Tickets routés automatiquement vers ${meta.label}.</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 text-xs">
+              <span class="px-2.5 py-1 rounded-lg bg-white border border-stone-200 font-semibold text-stone-700">En attente : <b>${pending.length}</b></span>
+              <span class="px-2.5 py-1 rounded-lg bg-white border border-stone-200 font-semibold text-stone-700">En cours : <b>${preparing.length}</b></span>
+              <span class="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 font-semibold text-emerald-800">Prêts : <b>${ready.length}</b></span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            ${renderColumn('1. Nouveaux tickets', pending, 'bg-amber-100 text-amber-800', tk => `
+              <button data-ticket="${tk.id}" data-next="EN_PREPARATION" class="btn-ticket-status w-full py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition">
+                <i data-lucide="play" class="w-3.5 h-3.5"></i> Démarrer la préparation
+              </button>
+            `)}
+            ${renderColumn('2. En préparation', preparing, 'bg-blue-100 text-blue-800', tk => `
+              <button data-ticket="${tk.id}" data-next="PRET" class="btn-ticket-status w-full py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition">
+                <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i> Marquer PRÊT à servir
+              </button>
+            `)}
+            ${renderColumn('3. Prêt (Attente serveur)', ready, 'bg-emerald-100 text-emerald-800', tk => `
+              <button data-ticket="${tk.id}" data-next="SERVI" class="btn-ticket-status w-full py-2 rounded-lg bg-stone-800 hover:bg-stone-900 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition">
+                <i data-lucide="utensils" class="w-3.5 h-3.5"></i> Confirmé servi
+              </button>
+            `)}
+          </div>
+        </div>
+      `;
+
+      bindTicketStatusButtons();
+    }
+
+    function bindTicketStatusButtons() {
+      document.querySelectorAll('.btn-ticket-status').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const tk = state.tickets.find(t => t.id === btn.dataset.ticket);
+          if (!tk) return;
+          tk.status = btn.dataset.next;
+          saveState();
+          if (tk.status === 'PRET') {
+            playChime('ready');
+            showToast(`Table ${tk.table} : ${STATION_META[tk.station].label} PRÊT à servir !`, 'warning');
+          } else if (tk.status === 'SERVI') {
+            showToast(`Ticket Table ${tk.table} (${STATION_META[tk.station].label}) marqué servi.`, 'success');
+          }
+          render();
+        });
+      });
+    }
+
+    // =========================================================================
+    // 3. SERVEURS & BOYS
+    // =========================================================================
+    function renderServeursView(container) {
+      const readyTickets = state.tickets.filter(t => t.status === 'PRET');
+      const activeTasks = state.boyTasks.filter(k => k.status !== 'TERMINE');
+
+      container.innerHTML = `
+        <div class="fade-in grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div class="bg-white rounded-2xl border border-stone-200 shadow-sm p-4 sm:p-5">
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <h2 class="font-bold text-base text-stone-900 flex items-center gap-2">
+                  <i data-lucide="bell-ring" class="w-5 h-5 text-emerald-600"></i>
+                  Plats & Cocktails Prêts à Servir
+                </h2>
+                <p class="text-xs text-stone-500">Alertes en direct depuis la Cuisine, le Bar et la Brasserie.</p>
+              </div>
+              <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">${readyTickets.length}</span>
+            </div>
+
+            ${readyTickets.length === 0 ? `<div class="py-10 text-center text-stone-400 text-xs">Tout a été servi pour le moment.</div>` : `
+              <div class="space-y-3">
+                ${readyTickets.map(tk => {
+                  const sm = STATION_META[tk.station];
+                  return `
+                    <div class="border-2 border-emerald-200 bg-emerald-50/40 rounded-xl p-3.5 pulse-alert">
+                      <div class="flex items-center justify-between mb-2">
+                        <div class="flex items-center gap-2">
+                          <span class="px-2.5 py-0.5 rounded-lg bg-stone-900 text-white text-xs font-extrabold">Table ${tk.table}</span>
+                          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${sm.badge}">${sm.label}</span>
+                        </div>
+                        <span class="text-[11px] text-stone-500">${elapsedMinutes(tk.createdAt)}</span>
+                      </div>
+                      <ul class="text-xs text-stone-800 space-y-1 mb-3">
+                        ${tk.items.map(i => `<li><b>${i.qty}×</b> ${escapeHtml(i.name)} ${i.note ? `<span class="text-rose-600 italic">(${escapeHtml(i.note)})</span>` : ''}</li>`).join('')}
+                      </ul>
+                      <button data-ticket="${tk.id}" data-next="SERVI" class="btn-ticket-status w-full py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition">
+                        <i data-lucide="check" class="w-4 h-4"></i> Servi à la Table ${tk.table}
+                      </button>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            `}
+          </div>
+
+          <div class="bg-white rounded-2xl border border-stone-200 shadow-sm p-4 sm:p-5">
+            <div class="flex items-center justify-between mb-4 flex-wrap gap-2">
+              <div>
+                <h2 class="font-bold text-base text-stone-900 flex items-center gap-2">
+                  <i data-lucide="sparkles" class="w-5 h-5 text-amber-600"></i>
+                  File des Boys (Appui & Sortie)
+                </h2>
+                <p class="text-xs text-stone-500">Débarrassage, glaçons, couverts, rince-doigts.</p>
+              </div>
+              <button id="btn-new-boy-task" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold flex items-center gap-1">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i> Ajouter tâche
+              </button>
+            </div>
+            ${activeTasks.length === 0 ? `<div class="py-10 text-center text-stone-400 text-xs">Toutes les tâches sont terminées.</div>` : `
+              <div class="space-y-2.5">
+                ${activeTasks.map(task => `
+                  <div class="border border-stone-200 rounded-xl p-3 flex items-start justify-between gap-3">
+                    <div>
+                      <div class="flex items-center gap-2 mb-1">
+                        <span class="px-2 py-0.5 rounded bg-stone-100 text-stone-800 text-[11px] font-bold">Table ${task.table}</span>
+                        <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${task.status === 'EN_COURS' ? 'bg-blue-100 text-blue-800' : 'bg-amber-100 text-amber-800'}">
+                          ${task.status === 'EN_COURS' ? 'En cours' : 'À faire'}
+                        </span>
+                      </div>
+                      <p class="text-xs font-medium text-stone-800">${escapeHtml(task.text)}</p>
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                      ${task.status === 'A_FAIRE' ? `<button data-task="${task.id}" data-status="EN_COURS" class="btn-task-upd px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-[11px] font-bold">Prendre</button>` : ''}
+                      <button data-task="${task.id}" data-status="TERMINE" class="btn-task-upd px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold">Fait</button>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+
+      bindTicketStatusButtons();
+      document.getElementById('btn-new-boy-task')?.addEventListener('click', () => openCallBoyModal(1));
+      document.querySelectorAll('.btn-task-upd').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const t = state.boyTasks.find(x => x.id === btn.dataset.task);
+          if (t) {
+            t.status = btn.dataset.status;
+            saveState();
+            if (t.status === 'TERMINE') showToast(`Tâche Table ${t.table} terminée.`, 'success');
+            render();
+          }
+        });
+      });
+    }
+
+    // =========================================================================
+    // 4. CAISSE
+    // =========================================================================
+    function renderCaisseView(container) {
+      const activeTables = getActiveTables();
+      if (state.caisseSplit.table === null && activeTables.length > 0) state.caisseSplit.table = activeTables[0];
+      const selTable = state.caisseSplit.table;
+      const selTickets = selTable ? getTableTickets(selTable) : [];
+      const selTotal = selTable ? getTableTotal(selTable) : 0;
+      const splitCount = Math.max(1, Number(state.caisseSplit.people) || 1);
+      const perPerson = Math.ceil(selTotal / splitCount);
+
+      container.innerHTML = `
+        <div class="fade-in grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
+          <div class="bg-white rounded-2xl border border-stone-200 shadow-sm p-4">
+            <h2 class="font-bold text-sm text-stone-900 mb-3 flex items-center gap-2">
+              <i data-lucide="layout-grid" class="w-4 h-4 text-amber-600"></i> Tables ouvertes (${activeTables.length})
+            </h2>
+            ${activeTables.length === 0 ? `<p class="text-xs text-stone-400 py-6 text-center">Aucune addition en cours.</p>` : `
+              <div class="space-y-2">
+                ${activeTables.map(t => `
+                  <button data-caisse-table="${t}" class="btn-caisse-table w-full text-left p-3 rounded-xl border transition flex items-center justify-between ${selTable === t ? 'bg-amber-50 border-amber-400 ring-1 ring-amber-200' : 'bg-stone-50 border-stone-200 hover:border-stone-300'}">
+                    <div>
+                      <div class="font-bold text-sm text-stone-900">Table ${t}</div>
+                      <div class="text-[11px] text-stone-500">${getTableTickets(t).filter(x => x.status !== 'SERVI').length} ticket(s) non servis</div>
+                    </div>
+                    <div class="font-extrabold text-sm text-stone-900">${formatFCFA(getTableTotal(t))}</div>
+                  </button>
+                `).join('')}
+              </div>
+            `}
+          </div>
+
+          <div class="lg:col-span-2 bg-white rounded-2xl border border-stone-200 shadow-sm overflow-hidden">
+            ${!selTable || selTickets.length === 0 ? `
+              <div class="p-12 text-center text-stone-400">
+                <i data-lucide="receipt" class="w-10 h-10 mx-auto mb-2 opacity-30"></i>
+                <p class="text-sm">Sélectionnez une table ouverte pour encaisser.</p>
+              </div>
+            ` : `
+              <div class="bg-stone-900 text-white px-5 py-4 flex items-center justify-between">
+                <div>
+                  <h2 class="font-bold text-base">Addition — Table ${selTable}</h2>
+                  <p class="text-xs text-stone-400">Jeton : ${state.tableTokens[selTable]}</p>
+                </div>
+                <div class="text-right">
+                  <div class="text-[10px] text-stone-400 uppercase">Total à payer</div>
+                  <div class="text-xl font-extrabold text-amber-400">${formatFCFA(selTotal)}</div>
+                </div>
+              </div>
+              <div class="p-5">
+                <div class="overflow-x-auto">
+                  <table class="w-full text-xs">
+                    <thead>
+                      <tr class="text-left text-stone-400 border-b border-stone-200">
+                        <th class="pb-2">Article</th>
+                        <th class="pb-2">Station</th>
+                        <th class="pb-2 text-center">Qté</th>
+                        <th class="pb-2 text-right">Total</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-stone-100">
+                      ${selTickets.flatMap(tk => tk.items.map(i => `
+                        <tr>
+                          <td class="py-2 font-medium text-stone-900">${escapeHtml(i.name)}</td>
+                          <td class="py-2"><span class="px-2 py-0.5 rounded-full text-[10px] font-semibold border ${STATION_META[tk.station].badge}">${STATION_META[tk.station].label}</span></td>
+                          <td class="py-2 text-center font-bold">${i.qty}</td>
+                          <td class="py-2 text-right font-semibold">${formatFCFA(i.price * i.qty)}</td>
+                        </tr>
+                      `)).join('')}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div class="mt-5 p-3.5 bg-stone-50 rounded-xl border border-stone-200 flex items-center justify-between flex-wrap gap-3">
+                  <div class="flex items-center gap-2 text-xs font-semibold text-stone-700">
+                    <i data-lucide="users" class="w-4 h-4 text-amber-600"></i>
+                    Partager en :
+                    <input id="input-split" type="number" min="1" max="20" value="${splitCount}" class="w-14 px-2 py-1 rounded-lg border border-stone-300 bg-white text-center font-bold" />
+                    parts
+                  </div>
+                  <div class="text-sm font-extrabold text-stone-900">${formatFCFA(perPerson)} <span class="text-xs font-normal text-stone-500">/ pers.</span></div>
+                </div>
+
+                <div class="mt-5 grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  ${['Espèces', 'Wave', 'Orange Money', 'MTN MoMo'].map(method => `
+                    <button data-pay-method="${method}" class="btn-pay py-2.5 px-3 rounded-xl bg-stone-900 hover:bg-emerald-600 text-white text-xs font-bold transition flex items-center justify-center gap-1.5">
+                      <i data-lucide="wallet" class="w-3.5 h-3.5"></i> ${method}
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+
+      document.querySelectorAll('.btn-caisse-table').forEach(btn => {
+        btn.addEventListener('click', () => { state.caisseSplit.table = Number(btn.dataset.caisseTable); render(); });
+      });
+      document.getElementById('input-split')?.addEventListener('input', e => { state.caisseSplit.people = Math.max(1, Number(e.target.value) || 1); render(); });
+      document.querySelectorAll('.btn-pay').forEach(btn => {
+        btn.addEventListener('click', () => settleTable(selTable, btn.dataset.payMethod));
+      });
+    }
+
+    function settleTable(tableNum, method) {
+      const tickets = getTableTickets(tableNum);
+      if (tickets.length === 0) return;
+      const byStation = { cuisine: 0, bar: 0, brasserie: 0 };
+      let total = 0;
+      tickets.forEach(tk => {
+        const sub = tk.items.reduce((s, i) => s + i.price * i.qty, 0);
+        byStation[tk.station] += sub;
+        total += sub;
+      });
+      state.paidInvoices.unshift({ id: `FAC-${9000 + state.paidInvoices.length + 1}`, table: tableNum, total, method, closedAt: Date.now(), byStation });
+      state.tickets = state.tickets.filter(t => t.table !== tableNum);
+      state.tableTokens[tableNum] = generateToken(tableNum);
+      state.boyTasks.unshift({ id: `TSK-${++state.taskSeq}`, table: tableNum, text: 'Débarrasser et nettoyer la table (client encaissé)', status: 'A_FAIRE', createdAt: Date.now() });
+      state.caisseSplit.table = null;
+      saveState();
+      playChime('ready');
+      showToast(`Table ${tableNum} encaissée (${formatFCFA(total)} via ${method}).`, 'success');
+      render();
+    }
+
+    // =========================================================================
+    // 5. PATRONNE
+    // =========================================================================
+    function renderPatronneView(container) {
+      const paidTotal = state.paidInvoices.reduce((s, i) => s + i.total, 0);
+      const openTotal = getActiveTables().reduce((s, t) => s + getTableTotal(t), 0);
+      const stationTotals = { cuisine: 0, bar: 0, brasserie: 0 };
+      state.paidInvoices.forEach(inv => {
+        stationTotals.cuisine += inv.byStation.cuisine || 0;
+        stationTotals.bar += inv.byStation.bar || 0;
+        stationTotals.brasserie += inv.byStation.brasserie || 0;
+      });
+      state.tickets.forEach(tk => {
+        stationTotals[tk.station] += tk.items.reduce((s, i) => s + i.price * i.qty, 0);
+      });
+
+      container.innerHTML = `
+        <div class="fade-in space-y-5">
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+            <div class="bg-white rounded-2xl border border-stone-200 p-4 shadow-sm">
+              <div class="text-xs text-stone-500 font-medium">Chiffre d'affaires (total)</div>
+              <div class="text-xl sm:text-2xl font-extrabold text-stone-900 mt-1">${formatFCFA(paidTotal + openTotal)}</div>
+              <div class="text-[11px] text-emerald-600 mt-1">Encaissé : ${formatFCFA(paidTotal)}</div>
+            </div>
+            <div class="bg-white rounded-2xl border border-stone-200 p-4 shadow-sm">
+              <div class="text-xs text-stone-500 font-medium">En cours sur les tables</div>
+              <div class="text-xl sm:text-2xl font-extrabold text-amber-600 mt-1">${formatFCFA(openTotal)}</div>
+              <div class="text-[11px] text-stone-500 mt-1">${getActiveTables().length} table(s) active(s)</div>
+            </div>
+            <div class="bg-white rounded-2xl border border-stone-200 p-4 shadow-sm">
+              <div class="text-xs text-stone-500 font-medium">Tickets actifs</div>
+              <div class="text-xl sm:text-2xl font-extrabold text-stone-900 mt-1">${state.tickets.filter(t => t.status !== 'SERVI').length}</div>
+              <div class="text-[11px] text-stone-500 mt-1">Toutes stations confondues</div>
+            </div>
+            <div class="bg-white rounded-2xl border border-stone-200 p-4 shadow-sm">
+              <div class="text-xs text-stone-500 font-medium">Articles au menu</div>
+              <div class="text-xl sm:text-2xl font-extrabold text-stone-900 mt-1">${state.menu.length}</div>
+              <div class="text-[11px] text-stone-500 mt-1">L'Air Fruité Restaurant</div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <div class="bg-white rounded-2xl border border-stone-200 p-4 shadow-sm">
+              <h3 class="font-bold text-sm text-stone-900 mb-3">Ventes par station (FCFA)</h3>
+              <div class="relative h-64"><canvas id="station-chart"></canvas></div>
+            </div>
+            <div class="bg-white rounded-2xl border border-stone-200 p-4 shadow-sm">
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="font-bold text-sm text-stone-900">Historique des encaissements</h3>
+                <button id="btn-reset-demo" class="text-[11px] text-rose-600 hover:underline font-medium">Réinitialiser démo</button>
+              </div>
+              <div class="space-y-2 max-h-60 overflow-y-auto">
+                ${state.paidInvoices.map(inv => `
+                  <div class="flex items-center justify-between p-2.5 rounded-xl bg-stone-50 border border-stone-100 text-xs">
+                    <div>
+                      <span class="font-bold text-stone-900">${inv.id}</span> · Table ${inv.table}
+                      <div class="text-[10px] text-stone-500">${inv.method} · ${elapsedMinutes(inv.closedAt)}</div>
+                    </div>
+                    <div class="font-extrabold text-emerald-700">${formatFCFA(inv.total)}</div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-stone-200 p-4 shadow-sm">
+            <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
+              <div>
+                <h3 class="font-bold text-sm text-stone-900">Gestion rapide de la carte & ruptures</h3>
+                <p class="text-xs text-stone-500">Coupez un plat ou cocktail en 1 clic.</p>
+              </div>
+              <button id="btn-add-menu-item" class="px-3 py-1.5 rounded-lg bg-stone-900 hover:bg-amber-600 text-white text-xs font-semibold flex items-center gap-1 transition">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i> Nouveau plat / boisson
+              </button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-96 overflow-y-auto">
+              ${state.menu.map(item => `
+                <div class="flex items-center justify-between p-2.5 rounded-xl border border-stone-200 bg-stone-50/50 text-xs">
+                  <div class="min-w-0 pr-2">
+                    <div class="font-bold text-stone-900 truncate">${item.emoji} ${escapeHtml(item.name)}</div>
+                    <div class="text-[10px] text-stone-500">${STATION_META[item.station].label} · ${formatFCFA(item.price)}</div>
+                  </div>
+                  <button data-toggle-avail="${item.id}" class="btn-toggle-avail shrink-0 px-2.5 py-1 rounded-lg text-[10px] font-bold border transition ${item.available ? 'bg-emerald-100 text-emerald-800 border-emerald-200 hover:bg-emerald-200' : 'bg-rose-100 text-rose-800 border-rose-200 hover:bg-rose-200'}">
+                    ${item.available ? 'En stock' : 'Rupture'}
+                  </button>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+
+      const ctx = document.getElementById('station-chart');
+      if (ctx && window.Chart) {
+        patronneChart = new Chart(ctx, {
+          type: 'bar',
+          data: {
+            labels: ['Cuisine', 'Brasserie / Braisés', 'Bar'],
+            datasets: [{ label: 'Ventes (FCFA)', data: [stationTotals.cuisine, stationTotals.brasserie, stationTotals.bar], backgroundColor: ['#ea580c', '#7c3aed', '#0284c7'], borderRadius: 8 }]
+          },
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+        });
+      }
+
+      document.querySelectorAll('.btn-toggle-avail').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const item = state.menu.find(m => m.id === btn.dataset.toggleAvail);
+          if (item) { item.available = !item.available; saveState(); showToast(`${item.name} : ${item.available ? 'remis en stock' : 'en rupture'}`, 'info'); render(); }
+        });
+      });
+      document.getElementById('btn-add-menu-item')?.addEventListener('click', openAddMenuModal);
+      document.getElementById('btn-reset-demo')?.addEventListener('click', () => { state = createInitialState(); saveState(); showToast('Données réinitialisées.', 'info'); render(); });
+    }
+
+    // =========================================================================
+    // MODALS (QR CODE SCANNABLE + BOY + NOUVEL ARTICLE)
+    // =========================================================================
+    function renderQrCards() {
+      const grid = document.getElementById('qr-grid');
+      const base = (state.qrBaseUrl || '').trim().replace(/\/+$/, '');
+      grid.innerHTML = TABLES.map(t => {
+        const tok = state.tableTokens[t];
+        const target = base ? `${base}?table=${t}&token=${tok}` : `L'Air Fruité Restaurant - Table ${t} (${tok})`;
+        const active = getTableTickets(t).length > 0;
+        return `
+          <div class="border border-stone-200 rounded-xl p-3 text-center hover:border-amber-400 transition bg-stone-50 flex flex-col items-center">
+            <div class="font-bold text-sm text-stone-900 mb-1">Table ${t}</div>
+            <div class="qr-box bg-white p-1.5 rounded-lg border border-stone-200" id="qr-slot-${t}"></div>
+            <div class="text-[9px] font-mono text-stone-500 mt-1.5 truncate max-w-full" title="${escapeHtml(target)}">${tok}</div>
+            <button data-scan-table="${t}" class="btn-scan-table mt-2 w-full py-1.5 rounded-lg text-[11px] font-bold ${active ? 'bg-amber-600 text-white' : 'bg-stone-900 text-white'} hover:opacity-90 transition">
+              Simuler le scan
+            </button>
+          </div>
+        `;
+      }).join('');
+
+      TABLES.forEach(t => {
+        const slot = document.getElementById(`qr-slot-${t}`);
+        if (!slot) return;
+        const tok = state.tableTokens[t];
+        const target = base ? `${base}?table=${t}&token=${tok}` : `L'Air Fruité Restaurant - Table ${t} (${tok})`;
+        if (window.QRCode) {
+          try {
+            new QRCode(slot, { text: target, width: 108, height: 108, colorDark: '#1c1917', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.M });
+          } catch (e) {
+            slot.innerHTML = renderFallbackQrSvg(target, 108);
+          }
+        } else {
+          slot.innerHTML = renderFallbackQrSvg(target, 108);
+        }
+      });
+
+      grid.querySelectorAll('.btn-scan-table').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.selectedTable = Number(btn.dataset.scanTable);
+          state.currentRole = 'client';
+          state.clientSubTab = 'menu';
+          state.cart = {};
+          saveState();
+          closeQrModal();
+          showToast(`QR Code Table ${state.selectedTable} scanné !`, 'info');
+          render();
+        });
+      });
+    }
+
+    function openQrModal() {
+      const modal = document.getElementById('qr-modal');
+      const inp = document.getElementById('qr-base-url');
+      if (inp) inp.value = state.qrBaseUrl || '';
+      renderQrCards();
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeQrModal() {
+      const modal = document.getElementById('qr-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function openCallBoyModal(defaultTable) {
+      const modal = document.getElementById('generic-modal');
+      const content = document.getElementById('generic-modal-content');
+      content.innerHTML = `
+        <div class="px-5 py-4 border-b border-stone-200 flex items-center justify-between">
+          <h3 class="font-bold text-base text-stone-900">Demander un serveur / boy</h3>
+          <button id="btn-gm-close" class="p-1.5 rounded-lg hover:bg-stone-100"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+        <div class="p-5 space-y-3">
+          <div>
+            <label class="text-xs font-semibold text-stone-700 block mb-1">Table</label>
+            <select id="gm-task-table" class="w-full px-3 py-2 rounded-xl border border-stone-300 text-sm">
+              ${TABLES.map(t => `<option value="${t}" ${t === defaultTable ? 'selected' : ''}>Table ${t}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-stone-700 block mb-1">Demande</label>
+            <input id="gm-task-text" type="text" placeholder="Ex: Glaçons, serviettes, débarrasser, addition..." class="w-full px-3 py-2 rounded-xl border border-stone-300 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            ${['Glaçons & verres', 'Serviettes / Rince-doigts', 'Débarrasser la table', "Demande l'addition"].map(q => `
+              <button data-quick="${escapeHtml(q)}" class="btn-quick-task px-2.5 py-1 rounded-full text-[11px] bg-stone-100 hover:bg-amber-100 text-stone-700 font-medium">${escapeHtml(q)}</button>
+            `).join('')}
+          </div>
+          <button id="btn-gm-submit" class="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-sm">Envoyer la demande</button>
+        </div>
+      `;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      if (window.lucide) lucide.createIcons({ nodes: [content] });
+      content.querySelectorAll('.btn-quick-task').forEach(b => {
+        b.addEventListener('click', () => { document.getElementById('gm-task-text').value = b.dataset.quick; });
+      });
+      document.getElementById('btn-gm-close').addEventListener('click', closeGenericModal);
+      document.getElementById('btn-gm-submit').addEventListener('click', () => {
+        const tbl = Number(document.getElementById('gm-task-table').value);
+        const txt = document.getElementById('gm-task-text').value.trim();
+        if (!txt) return;
+        state.boyTasks.unshift({ id: `TSK-${++state.taskSeq}`, table: tbl, text: txt, status: 'A_FAIRE', createdAt: Date.now() });
+        saveState();
+        closeGenericModal();
+        playChime('info');
+        showToast(`Demande envoyée aux Serveurs & Boys (Table ${tbl})`, 'success');
+        render();
+      });
+    }
+
+    function openAddMenuModal() {
+      const modal = document.getElementById('generic-modal');
+      const content = document.getElementById('generic-modal-content');
+      content.innerHTML = `
+        <div class="px-5 py-4 border-b border-stone-200 flex items-center justify-between">
+          <h3 class="font-bold text-base text-stone-900">Ajouter un article à la carte</h3>
+          <button id="btn-gm-close" class="p-1.5 rounded-lg hover:bg-stone-100"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+        <div class="p-5 space-y-3">
+          <div>
+            <label class="text-xs font-semibold text-stone-700 block mb-1">Nom du plat ou cocktail</label>
+            <input id="gm-item-name" type="text" placeholder="Ex: Jus de Bissap Maison" class="w-full px-3 py-2 rounded-xl border border-stone-300 text-sm" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="text-xs font-semibold text-stone-700 block mb-1">Station</label>
+              <select id="gm-item-station" class="w-full px-3 py-2 rounded-xl border border-stone-300 text-sm">
+                <option value="cuisine">Cuisine</option>
+                <option value="brasserie">Brasserie / Braisés</option>
+                <option value="bar">Bar</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-xs font-semibold text-stone-700 block mb-1">Prix (FCFA)</label>
+              <input id="gm-item-price" type="number" step="500" value="3500" class="w-full px-3 py-2 rounded-xl border border-stone-300 text-sm" />
+            </div>
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-stone-700 block mb-1">Catégorie</label>
+            <select id="gm-item-cat" class="w-full px-3 py-2 rounded-xl border border-stone-300 text-sm">
+              <option value="Cocktails Fruités">Cocktails Fruités</option>
+              <option value="Cocktails Lactés">Cocktails Lactés</option>
+              <option value="Boissons & Shots">Boissons & Shots</option>
+              <option value="Braisés">Braisés</option>
+              <option value="Soupes & Fruits de Mer">Soupes & Fruits de Mer</option>
+              <option value="Garnitures">Garnitures</option>
+              <option value="Desserts">Desserts</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-stone-700 block mb-1">Description</label>
+            <input id="gm-item-desc" type="text" placeholder="Ingrédients..." class="w-full px-3 py-2 rounded-xl border border-stone-300 text-sm" />
+          </div>
+          <button id="btn-gm-save-item" class="w-full py-2.5 rounded-xl bg-stone-900 hover:bg-amber-600 text-white font-bold text-sm">Ajouter au menu</button>
+        </div>
+      `;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      if (window.lucide) lucide.createIcons({ nodes: [content] });
+      document.getElementById('btn-gm-close').addEventListener('click', closeGenericModal);
+      document.getElementById('btn-gm-save-item').addEventListener('click', () => {
+        const name = document.getElementById('gm-item-name').value.trim();
+        const station = document.getElementById('gm-item-station').value;
+        const category = document.getElementById('gm-item-cat').value;
+        const price = Math.max(500, Number(document.getElementById('gm-item-price').value) || 0);
+        const desc = document.getElementById('gm-item-desc').value.trim() || 'Préparation maison';
+        if (!name) return;
+        const emojis = { cuisine: '🍽️', brasserie: '🔥', bar: '🍹' };
+        state.menu.push({ id: 'u' + Date.now(), name, station, category, price, desc, prepTime: station === 'bar' ? 4 : 15, available: true, emoji: emojis[station] });
+        saveState();
+        closeGenericModal();
+        showToast(`${name} ajouté au menu.`, 'success');
+        render();
+      });
+    }
+
+    function closeGenericModal() {
+      const modal = document.getElementById('generic-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    // =========================================================================
+    // INIT
+    // =========================================================================
+    document.querySelectorAll('#role-nav .tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => { state.currentRole = btn.dataset.role; saveState(); render(); });
+    });
+    document.getElementById('btn-open-qr').addEventListener('click', openQrModal);
+    document.getElementById('btn-close-qr').addEventListener('click', closeQrModal);
+    document.getElementById('btn-apply-qr-url').addEventListener('click', () => {
+      state.qrBaseUrl = document.getElementById('qr-base-url').value.trim();
+      saveState();
+      renderQrCards();
+      showToast('Codes QR mis à jour avec votre lien !', 'success');
+    });
+    document.getElementById('qr-modal').addEventListener('click', e => { if (e.target.id === 'qr-modal') closeQrModal(); });
+    document.getElementById('generic-modal').addEventListener('click', e => { if (e.target.id === 'generic-modal') closeGenericModal(); });
+    document.getElementById('btn-sound').addEventListener('click', () => { state.soundEnabled = !state.soundEnabled; saveState(); render(); });
+
+    // Read ?table=N if opened directly via a scanned QR URL
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const tParam = Number(params.get('table'));
+      if (tParam && TABLES.includes(tParam)) {
+        state.selectedTable = tParam;
+        state.currentRole = 'client';
+      }
+    } catch (e) {}
+
+    setInterval(() => {
+      if (['cuisine', 'bar', 'brasserie', 'serveurs'].includes(state.currentRole)) render();
+    }, 30000);
+
+    render();
+  </script>
+</body>
+</html>
